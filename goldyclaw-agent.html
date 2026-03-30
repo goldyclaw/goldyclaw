@@ -1,0 +1,774 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>GoldyClaw Agent — Build & Deploy</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&family=Syne:wght@600;700;800&display=swap" rel="stylesheet"/>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --gold:#C8973A;--gold-l:#E8B86D;--gold-d:#8A6420;
+  --bg:#07070A;--bg2:#0D0D11;--bg3:#141418;--bg4:#1A1A20;
+  --border:rgba(200,151,58,0.13);--border-b:rgba(200,151,58,0.32);
+  --text:#EEEAE0;--muted:#6E6A62;--dim:#2E2C28;
+  --green:#2EC98A;--red:#E55;--blue:#5B9FEE;--purple:#9B7FEE;
+}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--text);font-family:'DM Mono',monospace;font-size:14px;min-height:100vh;overflow-x:hidden}
+
+/* grid bg */
+body::before{content:'';position:fixed;inset:0;background-image:linear-gradient(rgba(200,151,58,.02) 1px,transparent 1px),linear-gradient(90deg,rgba(200,151,58,.02) 1px,transparent 1px);background-size:48px 48px;pointer-events:none;z-index:0}
+
+/* ── HEADER ── */
+header{position:relative;z-index:10;display:flex;align-items:center;justify-content:space-between;padding:1.1rem 2.5rem;border-bottom:1px solid var(--border);background:rgba(7,7,10,.92);backdrop-filter:blur(10px)}
+.logo{font-family:'Syne',sans-serif;font-size:14px;font-weight:800;letter-spacing:.15em;color:var(--gold);text-transform:uppercase}
+.logo span{color:var(--muted);font-weight:600;font-size:12px}
+.header-badge{font-size:11px;color:var(--muted);border:1px solid var(--border);border-radius:3px;padding:3px 10px;letter-spacing:.08em}
+
+/* ── LAYOUT ── */
+.app{position:relative;z-index:1;display:grid;grid-template-columns:340px 1fr;min-height:calc(100vh - 53px)}
+
+/* ── SIDEBAR ── */
+.sidebar{border-right:1px solid var(--border);background:var(--bg2);display:flex;flex-direction:column;overflow-y:auto;max-height:calc(100vh - 53px);position:sticky;top:53px}
+.sidebar-section{border-bottom:1px solid var(--border);padding:1.4rem 1.6rem}
+.sidebar-section:last-child{border-bottom:none;flex:1}
+.section-head{font-size:10px;letter-spacing:.18em;color:var(--muted);text-transform:uppercase;margin-bottom:1rem}
+
+/* agent name input */
+.field{margin-bottom:1rem}
+.field label{font-size:11px;color:var(--muted);letter-spacing:.08em;display:block;margin-bottom:6px}
+.field input,.field select{width:100%;background:var(--bg3);border:1px solid var(--border);border-radius:4px;padding:9px 12px;font-family:'DM Mono',monospace;font-size:13px;color:var(--text);outline:none;transition:border-color .2s}
+.field input:focus,.field select:focus{border-color:var(--border-b)}
+.field select option{background:var(--bg3)}
+
+/* skill cards */
+.skill-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:.5rem}
+.skill-card{background:var(--bg3);border:1px solid var(--border);border-radius:6px;padding:10px;cursor:pointer;transition:border-color .2s,background .2s;user-select:none}
+.skill-card:hover{border-color:var(--border-b)}
+.skill-card.active{border-color:var(--gold);background:rgba(200,151,58,.06)}
+.skill-card .sk-icon{font-size:18px;margin-bottom:6px;display:block}
+.skill-card .sk-name{font-size:12px;font-weight:500;color:var(--text);line-height:1.3}
+.skill-card .sk-desc{font-size:10px;color:var(--muted);margin-top:3px;line-height:1.4}
+.skill-card.active .sk-name{color:var(--gold)}
+
+/* leverage slider */
+.slider-row{display:flex;align-items:center;gap:10px;margin-top:.4rem}
+input[type=range]{flex:1;appearance:none;height:3px;background:var(--bg4);border-radius:2px;outline:none}
+input[type=range]::-webkit-slider-thumb{appearance:none;width:14px;height:14px;border-radius:50%;background:var(--gold);cursor:pointer}
+.slider-val{font-size:13px;color:var(--gold);min-width:36px;text-align:right;font-weight:500}
+
+/* capital pills */
+.pill-row{display:flex;gap:6px;flex-wrap:wrap;margin-top:.5rem}
+.pill{font-size:11px;border:1px solid var(--border);border-radius:3px;padding:4px 10px;cursor:pointer;transition:border-color .2s,color .2s;color:var(--muted)}
+.pill:hover{border-color:var(--border-b);color:var(--text)}
+.pill.active{border-color:var(--gold);color:var(--gold)}
+
+/* deploy btn */
+.deploy-btn{width:100%;background:var(--gold);color:#07070A;border:none;border-radius:4px;padding:12px;font-family:'Syne',sans-serif;font-size:13px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;cursor:pointer;margin-top:1rem;transition:opacity .2s}
+.deploy-btn:hover{opacity:.88}
+.deploy-btn:disabled{opacity:.4;cursor:not-allowed}
+
+/* ── MAIN PANEL ── */
+.main{display:flex;flex-direction:column;background:var(--bg)}
+
+/* tabs */
+.tabs{display:flex;border-bottom:1px solid var(--border);background:var(--bg2)}
+.tab{font-size:11px;letter-spacing:.1em;text-transform:uppercase;padding:13px 20px;cursor:pointer;color:var(--muted);border-bottom:2px solid transparent;transition:color .2s,border-color .2s}
+.tab.active{color:var(--gold);border-bottom-color:var(--gold)}
+.tab:hover:not(.active){color:var(--text)}
+
+/* panes */
+.pane{display:none;flex:1;padding:2rem 2.5rem;overflow-y:auto}
+.pane.active{display:flex;flex-direction:column;gap:1.6rem}
+
+/* terminal */
+.terminal{background:var(--bg2);border:1px solid var(--border);border-radius:8px;overflow:hidden;flex:1}
+.term-bar{background:var(--bg3);padding:10px 14px;display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--border)}
+.dot{width:9px;height:9px;border-radius:50%}
+.term-bar .term-title{font-size:11px;color:var(--muted);margin-left:6px;letter-spacing:.06em}
+.term-body{padding:1.4rem 1.6rem;font-size:12px;line-height:2;min-height:320px;max-height:480px;overflow-y:auto}
+.term-body::-webkit-scrollbar{width:3px}
+.term-body::-webkit-scrollbar-thumb{background:var(--dim)}
+.tg{color:var(--gold)} .tm{color:var(--muted)} .tgr{color:var(--green)} .tr{color:var(--red)} .tb{color:var(--blue)} .tp{color:var(--purple)}
+
+/* code block */
+.code-block{background:var(--bg2);border:1px solid var(--border);border-radius:8px;overflow:hidden}
+.code-header{display:flex;align-items:center;justify-content:space-between;padding:10px 14px;border-bottom:1px solid var(--border);background:var(--bg3)}
+.code-header span{font-size:11px;color:var(--muted);letter-spacing:.06em}
+.copy-btn{font-size:11px;color:var(--gold);border:1px solid var(--border-b);border-radius:3px;padding:3px 10px;background:transparent;cursor:pointer;font-family:'DM Mono',monospace;transition:background .2s}
+.copy-btn:hover{background:rgba(200,151,58,.1)}
+pre{padding:1.4rem 1.6rem;font-size:12px;line-height:1.9;overflow-x:auto;white-space:pre}
+pre::-webkit-scrollbar{height:3px}
+pre::-webkit-scrollbar-thumb{background:var(--dim)}
+
+/* status row */
+.status-row{display:flex;gap:1rem;flex-wrap:wrap}
+.status-card{flex:1;min-width:120px;background:var(--bg2);border:1px solid var(--border);border-radius:6px;padding:1rem 1.2rem}
+.status-card .sv{font-size:1.5rem;font-weight:500;letter-spacing:-.02em}
+.status-card .sk{font-size:11px;color:var(--muted);margin-top:3px;letter-spacing:.04em}
+.sv.g{color:var(--green)} .sv.gold{color:var(--gold)}
+
+/* active skills display */
+.active-skills{display:flex;gap:8px;flex-wrap:wrap}
+.skill-badge{font-size:11px;border:1px solid var(--border-b);border-radius:3px;padding:3px 10px;color:var(--gold);background:rgba(200,151,58,.06);letter-spacing:.06em}
+
+/* log lines */
+.log-line{display:flex;gap:12px;align-items:flex-start;padding:4px 0;border-bottom:1px solid rgba(255,255,255,.03)}
+.log-time{color:var(--muted);font-size:11px;flex-shrink:0;padding-top:1px}
+.log-tag{font-size:10px;border-radius:2px;padding:1px 6px;flex-shrink:0;margin-top:1px}
+.log-tag.info{background:rgba(91,159,238,.15);color:var(--blue)}
+.log-tag.ok{background:rgba(46,201,138,.15);color:var(--green)}
+.log-tag.warn{background:rgba(200,151,58,.15);color:var(--gold)}
+.log-tag.err{background:rgba(229,85,85,.15);color:var(--red)}
+.log-msg{font-size:12px;color:var(--text);line-height:1.5;flex:1}
+
+/* positions table */
+.pos-table{width:100%;border-collapse:collapse}
+.pos-table th{font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);padding:10px 12px;border-bottom:1px solid var(--border);text-align:left}
+.pos-table td{padding:12px 12px;border-bottom:1px solid rgba(255,255,255,.04);font-size:13px;vertical-align:middle}
+.pos-table tbody tr:hover{background:rgba(255,255,255,.015)}
+.side-l{color:var(--green);background:rgba(46,201,138,.1);border:1px solid rgba(46,201,138,.2);font-size:10px;border-radius:2px;padding:2px 7px;letter-spacing:.06em}
+.side-s{color:var(--red);background:rgba(229,85,85,.1);border:1px solid rgba(229,85,85,.2);font-size:10px;border-radius:2px;padding:2px 7px;letter-spacing:.06em}
+
+/* blinking cursor */
+@keyframes blink{0%,100%{opacity:1}50%{opacity:0}}
+.cursor{display:inline-block;width:7px;height:13px;background:var(--gold);animation:blink 1s infinite;vertical-align:middle;margin-left:2px}
+
+/* pulse dot */
+@keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.5;transform:scale(.85)}}
+.live-dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--green);animation:pulse 2s infinite;margin-right:6px;vertical-align:middle}
+
+/* deploy animation */
+@keyframes fadeIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+.fade-in{animation:fadeIn .4s ease forwards}
+
+@keyframes spin{to{transform:rotate(360deg)}}
+.spin{display:inline-block;animation:spin .8s linear infinite}
+
+/* responsive */
+@media(max-width:860px){
+  .app{grid-template-columns:1fr}
+  .sidebar{position:relative;top:0;max-height:none}
+}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">GOLDYCLAW <span>/ Agent Builder</span></div>
+  <div class="header-badge">OpenClaw v2.4.1 · ClawHub</div>
+</header>
+
+<div class="app">
+
+  <!-- ── SIDEBAR ── -->
+  <aside class="sidebar">
+
+    <!-- Agent Name -->
+    <div class="sidebar-section">
+      <div class="section-head">Agent Config</div>
+      <div class="field">
+        <label>Agent Name</label>
+        <input type="text" id="agentName" value="my-claw-agent" placeholder="agent-name"/>
+      </div>
+      <div class="field">
+        <label>Trading Pair</label>
+        <select id="tradingPair">
+          <option value="PERP_BTC_USDC">BTC / USDC</option>
+          <option value="PERP_ETH_USDC">ETH / USDC</option>
+          <option value="PERP_SOL_USDC" selected>SOL / USDC</option>
+          <option value="PERP_DOGE_USDC">DOGE / USDC</option>
+          <option value="PERP_PEPE_USDC">PEPE / USDC</option>
+          <option value="PERP_NVDA_USDC">NVDA / USDC</option>
+          <option value="PERP_TSLA_USDC">TSLA / USDC</option>
+          <option value="PERP_AVAX_USDC">AVAX / USDC</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Network</label>
+        <select id="network">
+          <option value="solana" selected>Solana</option>
+          <option value="ethereum">Ethereum</option>
+          <option value="arbitrum">Arbitrum</option>
+          <option value="base">Base</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- Skill Picker -->
+    <div class="sidebar-section">
+      <div class="section-head">Pick ClawHub Skill</div>
+      <div class="skill-grid" id="skillGrid">
+        <div class="skill-card active" data-skill="trend" onclick="selectSkill(this)">
+          <span class="sk-icon">📈</span>
+          <div class="sk-name">Trend Follow</div>
+          <div class="sk-desc">EMA crossover momentum</div>
+        </div>
+        <div class="skill-card" data-skill="reversion" onclick="selectSkill(this)">
+          <span class="sk-icon">📊</span>
+          <div class="sk-name">Mean Revert</div>
+          <div class="sk-desc">RSI + Bollinger Bands</div>
+        </div>
+        <div class="skill-card" data-skill="grid" onclick="selectSkill(this)">
+          <span class="sk-icon">⚡</span>
+          <div class="sk-name">Grid Trading</div>
+          <div class="sk-desc">Fixed interval orders</div>
+        </div>
+        <div class="skill-card" data-skill="scalp" onclick="selectSkill(this)">
+          <span class="sk-icon">🤖</span>
+          <div class="sk-name">AI Scalping</div>
+          <div class="sk-desc">ML signal detection</div>
+        </div>
+        <div class="skill-card" data-skill="arb" onclick="selectSkill(this)">
+          <span class="sk-icon">🔄</span>
+          <div class="sk-name">Arbitrage</div>
+          <div class="sk-desc">Cross-market spread</div>
+        </div>
+        <div class="skill-card" data-skill="dca" onclick="selectSkill(this)">
+          <span class="sk-icon">🪙</span>
+          <div class="sk-name">DCA Bot</div>
+          <div class="sk-desc">Time-based averaging</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Leverage -->
+    <div class="sidebar-section">
+      <div class="section-head">Leverage</div>
+      <div class="slider-row">
+        <input type="range" id="leverage" min="1" max="100" value="10" oninput="updateLeverage(this.value)"/>
+        <span class="slider-val" id="levVal">10x</span>
+      </div>
+    </div>
+
+    <!-- Capital -->
+    <div class="sidebar-section">
+      <div class="section-head">Starting Capital (USDC)</div>
+      <div class="pill-row" id="capitalPills">
+        <div class="pill" data-val="100" onclick="selectCapital(this)">$100</div>
+        <div class="pill active" data-val="500" onclick="selectCapital(this)">$500</div>
+        <div class="pill" data-val="1000" onclick="selectCapital(this)">$1,000</div>
+        <div class="pill" data-val="5000" onclick="selectCapital(this)">$5,000</div>
+        <div class="pill" data-val="10000" onclick="selectCapital(this)">$10,000</div>
+      </div>
+    </div>
+
+    <!-- Deploy -->
+    <div class="sidebar-section">
+      <div class="section-head">Deploy</div>
+      <button class="deploy-btn" id="deployBtn" onclick="deployAgent()">🚀 Deploy Agent</button>
+      <div style="font-size:11px;color:var(--muted);margin-top:.8rem;line-height:1.6;text-align:center">
+        No wallet? Agent auto-generates<br/>a non-custodial Ed25519 keypair.
+      </div>
+    </div>
+
+  </aside>
+
+  <!-- ── MAIN ── -->
+  <main class="main">
+    <div class="tabs">
+      <div class="tab active" onclick="switchTab('terminal',this)">Terminal</div>
+      <div class="tab" onclick="switchTab('code',this)">Agent Code</div>
+      <div class="tab" onclick="switchTab('positions',this)">Positions</div>
+      <div class="tab" onclick="switchTab('logs',this)">Logs</div>
+    </div>
+
+    <!-- TERMINAL TAB -->
+    <div class="pane active" id="pane-terminal">
+      <div class="status-row" id="statusRow">
+        <div class="status-card"><div class="sv gold" id="st-status">IDLE</div><div class="sk">Status</div></div>
+        <div class="status-card"><div class="sv gold" id="st-uptime">00:00:00</div><div class="sk">Uptime</div></div>
+        <div class="status-card"><div class="sv gold" id="st-trades">0</div><div class="sk">Trades</div></div>
+        <div class="status-card"><div class="sv gold" id="st-pnl">$0.00</div><div class="sk">Unrealized PnL</div></div>
+        <div class="status-card"><div class="sv gold" id="st-wallet">—</div><div class="sk">Wallet</div></div>
+      </div>
+
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+        <div style="font-size:11px;color:var(--muted);letter-spacing:.1em;text-transform:uppercase">Active Skills:</div>
+        <div class="active-skills" id="activeSkillsDisplay">
+          <div class="skill-badge">goldyclaw.wallet</div>
+          <div class="skill-badge">goldyclaw.trade</div>
+          <div class="skill-badge">goldyclaw.market</div>
+        </div>
+      </div>
+
+      <div class="terminal">
+        <div class="term-bar">
+          <div class="dot" style="background:#E55"></div>
+          <div class="dot" style="background:#E8A435"></div>
+          <div class="dot" style="background:#2EC98A"></div>
+          <div class="term-title" id="termTitle">openclaw · idle</div>
+        </div>
+        <div class="term-body" id="termBody">
+<div><span class="tm">GoldyClaw OpenClaw Agent Terminal v2.4.1</span></div>
+<div><span class="tm">────────────────────────────────────────</span></div>
+<div><span class="tg">$</span> <span class="tb">openclaw</span> init</div>
+<div><span class="tm">  Connecting to ClawHub registry...</span></div>
+<div><span class="tgr">  ✓ Registry online — clawhub.ai</span></div>
+<div><span class="tgr">  ✓ GoldyClaw skill v2.4.1 loaded</span></div>
+<div><span class="tgr">  ✓ API endpoint: api.goldyclaw.io/v1</span></div>
+<div>&nbsp;</div>
+<div><span class="tm">  Configure your agent in the sidebar,</span></div>
+<div><span class="tm">  then click Deploy to launch. 🦀</span></div>
+<div>&nbsp;</div>
+<div><span class="tg">$</span> <span class="cursor"></span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- CODE TAB -->
+    <div class="pane" id="pane-code">
+      <div style="font-size:11px;color:var(--muted);letter-spacing:.06em;line-height:1.8">
+        Auto-generated agent code based on your configuration. Copy and run this in your own environment or deploy directly via ClawHub.
+      </div>
+      <div class="code-block">
+        <div class="code-header">
+          <span id="codeFilename">my-claw-agent.js</span>
+          <button class="copy-btn" onclick="copyCode()">copy</button>
+        </div>
+        <pre id="codeContent"><span class="tg">// GoldyClaw OpenClaw Agent</span>
+<span class="tg">// Generated by goldyclaw.xyz · Agent Builder</span>
+<span class="tg">// Skill: Trend Following (EMA Crossover)</span>
+<span class="tg">// ─────────────────────────────────────────</span>
+
+<span class="tb">import</span> { OpenClaw } <span class="tb">from</span> <span class="tm">'@clawhub/openclaw'</span>
+
+<span class="tb">const</span> agent = <span class="tb">new</span> OpenClaw({
+  name:     <span class="tm">'my-claw-agent'</span>,
+  skill:    <span class="tm">'goldyclaw.trend-ema'</span>,  <span class="tg">// from ClawHub</span>
+  network:  <span class="tm">'solana'</span>,
+  pair:     <span class="tm">'PERP_SOL_USDC'</span>,
+  leverage: <span class="tp">10</span>,
+  capital:  <span class="tp">500</span>,              <span class="tg">// USDC</span>
+  riskPct:  <span class="tp">2</span>,               <span class="tg">// 2% per trade</span>
+})
+
+<span class="tg">// ── Step 1: Init wallet ──────────────</span>
+<span class="tb">const</span> wallet = <span class="tb">await</span> agent.createWallet()
+console.log(<span class="tm">'Wallet:'</span>, wallet.address)
+
+<span class="tg">// ── Step 2: Fund ─────────────────────</span>
+<span class="tb">await</span> agent.deposit({ amount: <span class="tp">500</span>, token: <span class="tm">'USDC'</span> })
+console.log(<span class="tm">'Funded: 500 USDC'</span>)
+
+<span class="tg">// ── Step 3: Run strategy ─────────────</span>
+agent.on(<span class="tm">'signal'</span>, (signal) => {
+  console.log(<span class="tm">`Signal: ${signal.side} @ ${signal.price}`</span>)
+})
+
+agent.on(<span class="tm">'order'</span>, (order) => {
+  console.log(<span class="tm">`Order filled: ${order.side} ${order.size}`</span>)
+})
+
+agent.on(<span class="tm">'error'</span>, (err) => {
+  console.error(<span class="tm">`Error: ${err.message}`</span>)
+})
+
+<span class="tb">await</span> agent.run()   <span class="tg">// 🚀 Agent is now live</span></pre>
+      </div>
+
+      <div class="code-block">
+        <div class="code-header">
+          <span>goldyclaw-skill.json</span>
+          <button class="copy-btn" onclick="copySkillJson()">copy</button>
+        </div>
+        <pre id="skillJsonContent"><span class="tm">{</span>
+  <span class="tg">"skill"</span>:        <span class="tp">"goldyclaw"</span>,
+  <span class="tg">"version"</span>:      <span class="tp">"2.4.1"</span>,
+  <span class="tg">"registry"</span>:     <span class="tp">"clawhub.ai"</span>,
+  <span class="tg">"endpoint"</span>:     <span class="tp">"https://api.goldyclaw.io/v1"</span>,
+  <span class="tg">"auth"</span>:         <span class="tp">"ed25519-session"</span>,
+  <span class="tg">"network"</span>:      <span class="tp">"solana"</span>,
+  <span class="tg">"strategy"</span>:     <span class="tp">"trend-ema"</span>,
+  <span class="tg">"pair"</span>:         <span class="tp">"PERP_SOL_USDC"</span>,
+  <span class="tg">"leverage"</span>:     <span class="tb">10</span>,
+  <span class="tg">"capital"</span>:      <span class="tb">500</span>,
+  <span class="tg">"capabilities"</span>: [<span class="tp">"wallet"</span>, <span class="tp">"transfer"</span>, <span class="tp">"trade"</span>, <span class="tp">"market"</span>],
+  <span class="tg">"chains"</span>:       [<span class="tp">"solana"</span>, <span class="tp">"ethereum"</span>, <span class="tp">"arbitrum"</span>, <span class="tp">"base"</span>],
+  <span class="tg">"maxLeverage"</span>:  <span class="tb">100</span>
+<span class="tm">}</span></pre>
+      </div>
+    </div>
+
+    <!-- POSITIONS TAB -->
+    <div class="pane" id="pane-positions">
+      <div style="font-size:11px;color:var(--muted);letter-spacing:.06em">Live agent positions. Deploy your agent to see open trades here.</div>
+      <div style="background:var(--bg2);border:1px solid var(--border);border-radius:8px;overflow:hidden">
+        <table class="pos-table">
+          <thead>
+            <tr>
+              <th>Pair</th><th>Side</th><th>Size</th><th>Entry</th><th>Mark</th><th>Liq.</th><th>Leverage</th><th>PnL</th>
+            </tr>
+          </thead>
+          <tbody id="posBody">
+            <tr><td colspan="8" style="text-align:center;color:var(--muted);padding:3rem;font-size:13px">No open positions. Deploy agent to start trading.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div style="background:var(--bg2);border:1px solid var(--border);border-radius:8px;padding:1.4rem 1.6rem">
+        <div style="font-size:10px;letter-spacing:.15em;text-transform:uppercase;color:var(--muted);margin-bottom:1rem">Account Summary</div>
+        <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:1rem">
+          <div><div class="sv gold" style="font-size:1.2rem" id="acc-bal">$0.00</div><div class="sk">Balance</div></div>
+          <div><div class="sv gold" style="font-size:1.2rem" id="acc-margin">$0.00</div><div class="sk">Used Margin</div></div>
+          <div><div class="sv gold" style="font-size:1.2rem" id="acc-free">$0.00</div><div class="sk">Free Margin</div></div>
+          <div><div class="sv gold" style="font-size:1.2rem" id="acc-pnl">$0.00</div><div class="sk">Total PnL</div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- LOGS TAB -->
+    <div class="pane" id="pane-logs">
+      <div style="display:flex;align-items:center;justify-content:space-between">
+        <div style="font-size:11px;color:var(--muted);letter-spacing:.06em">Agent event stream</div>
+        <button class="copy-btn" onclick="clearLogs()">clear</button>
+      </div>
+      <div style="background:var(--bg2);border:1px solid var(--border);border-radius:8px;padding:1.2rem 1.4rem;flex:1;max-height:60vh;overflow-y:auto" id="logBody">
+        <div class="log-line"><span class="log-time">00:00:00</span><span class="log-tag info">INFO</span><span class="log-msg">OpenClaw terminal ready. Waiting for deployment.</span></div>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<script>
+/* ── STATE ── */
+const state = {
+  skill: 'trend',
+  leverage: 10,
+  capital: 500,
+  pair: 'PERP_SOL_USDC',
+  network: 'solana',
+  deployed: false,
+  uptime: 0,
+  trades: 0,
+  pnl: 0,
+  walletAddr: null,
+  interval: null,
+  logInterval: null,
+  uptimeInterval: null
+}
+
+const skillMeta = {
+  trend:     { name:'Trend Following', module:'goldyclaw.trend-ema',     desc:'EMA crossover momentum strategy', badges:['goldyclaw.wallet','goldyclaw.trade','goldyclaw.market'] },
+  reversion: { name:'Mean Reversion',  module:'goldyclaw.mean-revert',   desc:'RSI + Bollinger Bands strategy',  badges:['goldyclaw.wallet','goldyclaw.trade','goldyclaw.market'] },
+  grid:      { name:'Grid Trading',    module:'goldyclaw.grid',          desc:'Fixed interval order placement',  badges:['goldyclaw.wallet','goldyclaw.trade','goldyclaw.market','goldyclaw.transfer'] },
+  scalp:     { name:'AI Scalping',     module:'goldyclaw.ml-scalp',      desc:'ML signal detection — sub-minute',badges:['goldyclaw.wallet','goldyclaw.trade','goldyclaw.market','goldyclaw.signals'] },
+  arb:       { name:'Arbitrage',       module:'goldyclaw.arb',           desc:'Cross-market spread capture',     badges:['goldyclaw.wallet','goldyclaw.trade','goldyclaw.market','goldyclaw.transfer'] },
+  dca:       { name:'DCA Bot',         module:'goldyclaw.dca',           desc:'Time-based cost averaging',       badges:['goldyclaw.wallet','goldyclaw.transfer','goldyclaw.trade'] }
+}
+
+/* ── UI HELPERS ── */
+function switchTab(id, el) {
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'))
+  document.querySelectorAll('.pane').forEach(p=>p.classList.remove('active'))
+  el.classList.add('active')
+  document.getElementById('pane-'+id).classList.add('active')
+}
+
+function selectSkill(card) {
+  document.querySelectorAll('.skill-card').forEach(c=>c.classList.remove('active'))
+  card.classList.add('active')
+  state.skill = card.dataset.skill
+  updateCode()
+  updateSkillBadges()
+}
+
+function updateLeverage(v) {
+  state.leverage = parseInt(v)
+  document.getElementById('levVal').textContent = v+'x'
+  updateCode()
+}
+
+function selectCapital(pill) {
+  document.querySelectorAll('.pill').forEach(p=>p.classList.remove('active'))
+  pill.classList.add('active')
+  state.capital = parseInt(pill.dataset.val)
+  updateCode()
+}
+
+function updateSkillBadges() {
+  const badges = skillMeta[state.skill].badges
+  const container = document.getElementById('activeSkillsDisplay')
+  container.innerHTML = badges.map(b=>`<div class="skill-badge">${b}</div>`).join('')
+}
+
+/* ── CODE GENERATION ── */
+function updateCode() {
+  const name    = document.getElementById('agentName').value || 'my-claw-agent'
+  const pair    = document.getElementById('tradingPair').value
+  const network = document.getElementById('network').value
+  const sk      = skillMeta[state.skill]
+  const pairStr = pair.replace('PERP_','').replace('_','/')
+
+  document.getElementById('codeFilename').textContent = name+'.js'
+
+  document.getElementById('codeContent').innerHTML =
+`<span class="tg">// GoldyClaw OpenClaw Agent</span>
+<span class="tg">// Generated by goldyclaw.xyz · Agent Builder</span>
+<span class="tg">// Skill: ${sk.name} — ${sk.desc}</span>
+<span class="tg">// ─────────────────────────────────────────</span>
+
+<span class="tb">import</span> { OpenClaw } <span class="tb">from</span> <span class="tm">'@clawhub/openclaw'</span>
+
+<span class="tb">const</span> agent = <span class="tb">new</span> OpenClaw({
+  name:     <span class="tm">'${name}'</span>,
+  skill:    <span class="tm">'${sk.module}'</span>,  <span class="tg">// from ClawHub</span>
+  network:  <span class="tm">'${network}'</span>,
+  pair:     <span class="tm">'${pair}'</span>,
+  leverage: <span class="tp">${state.leverage}</span>,
+  capital:  <span class="tp">${state.capital}</span>,              <span class="tg">// USDC</span>
+  riskPct:  <span class="tp">2</span>,               <span class="tg">// 2% max risk per trade</span>
+})
+
+<span class="tg">// ── Step 1: Init wallet ──────────────</span>
+<span class="tb">const</span> wallet = <span class="tb">await</span> agent.createWallet()
+console.log(<span class="tm">'Wallet:'</span>, wallet.address)
+
+<span class="tg">// ── Step 2: Fund ─────────────────────</span>
+<span class="tb">await</span> agent.deposit({ amount: <span class="tp">${state.capital}</span>, token: <span class="tm">'USDC'</span> })
+console.log(<span class="tm">'Funded: ${state.capital} USDC'</span>)
+
+<span class="tg">// ── Step 3: Run strategy ─────────────</span>
+agent.on(<span class="tm">'signal'</span>, (signal) => {
+  console.log(<span class="tm">\`Signal: \${signal.side} \${pairStr} @ \${signal.price}\`</span>)
+})
+
+agent.on(<span class="tm">'order'</span>, (order) => {
+  console.log(<span class="tm">\`Filled: \${order.side} \${order.size} \${order.symbol}\`</span>)
+})
+
+agent.on(<span class="tm">'pnl'</span>, (pnl) => {
+  console.log(<span class="tm">\`Unrealized PnL: \${pnl.total} USDC\`</span>)
+})
+
+agent.on(<span class="tm">'error'</span>, (err) => {
+  console.error(<span class="tm">\`Error: \${err.message}\`</span>)
+  agent.pause()
+})
+
+<span class="tb">await</span> agent.run()   <span class="tg">// 🚀 Agent is now live 24/7</span>`
+
+  // update skill json
+  document.getElementById('skillJsonContent').innerHTML =
+`<span class="tm">{</span>
+  <span class="tg">"skill"</span>:        <span class="tp">"goldyclaw"</span>,
+  <span class="tg">"version"</span>:      <span class="tp">"2.4.1"</span>,
+  <span class="tg">"registry"</span>:     <span class="tp">"clawhub.ai"</span>,
+  <span class="tg">"endpoint"</span>:     <span class="tp">"https://api.goldyclaw.io/v1"</span>,
+  <span class="tg">"auth"</span>:         <span class="tp">"ed25519-session"</span>,
+  <span class="tg">"network"</span>:      <span class="tp">"${network}"</span>,
+  <span class="tg">"strategy"</span>:     <span class="tp">"${sk.module.replace('goldyclaw.','')}"</span>,
+  <span class="tg">"pair"</span>:         <span class="tp">"${pair}"</span>,
+  <span class="tg">"leverage"</span>:     <span class="tb">${state.leverage}</span>,
+  <span class="tg">"capital"</span>:      <span class="tb">${state.capital}</span>,
+  <span class="tg">"capabilities"</span>: [<span class="tp">"wallet"</span>, <span class="tp">"transfer"</span>, <span class="tp">"trade"</span>, <span class="tp">"market"</span>],
+  <span class="tg">"chains"</span>:       [<span class="tp">"solana"</span>, <span class="tp">"ethereum"</span>, <span class="tp">"arbitrum"</span>, <span class="tp">"base"</span>],
+  <span class="tg">"maxLeverage"</span>:  <span class="tb">100</span>
+<span class="tm">}</span>`
+}
+
+/* ── DEPLOY ── */
+function deployAgent() {
+  if (state.deployed) return
+  const btn = document.getElementById('deployBtn')
+  const name = document.getElementById('agentName').value || 'my-claw-agent'
+  const pair = document.getElementById('tradingPair').value
+  const network = document.getElementById('network').value
+  const sk = skillMeta[state.skill]
+
+  state.deployed = true
+  btn.disabled = true
+  btn.textContent = '⏳ Deploying...'
+
+  // fake wallet address
+  const hex = () => Math.floor(Math.random()*0xFFFF).toString(16).padStart(4,'0')
+  state.walletAddr = hex()+hex()+hex()+hex()+hex()+hex()+hex()+hex()
+
+  const term = document.getElementById('termBody')
+  document.getElementById('termTitle').textContent = name+' · deploying'
+
+  function termLine(html, delay) {
+    setTimeout(()=>{
+      const d = document.createElement('div')
+      d.innerHTML = html
+      d.classList.add('fade-in')
+      term.appendChild(d)
+      term.scrollTop = term.scrollHeight
+    }, delay)
+  }
+
+  term.innerHTML = ''
+  termLine(`<span class="tg">$</span> <span class="tb">openclaw</span> deploy --name ${name} --skill ${sk.module}`, 0)
+  termLine(`<span class="tm">  Connecting to ClawHub registry...</span>`, 300)
+  termLine(`<span class="tgr">  ✓ ClawHub online — clawhub.ai</span>`, 700)
+  termLine(`<span class="tgr">  ✓ Skill loaded: ${sk.module} v2.4.1</span>`, 1000)
+  termLine(`<span class="tm">  Generating Ed25519 keypair...</span>`, 1400)
+  termLine(`<span class="tgr">  ✓ Wallet: ${state.walletAddr.slice(0,16)}...${state.walletAddr.slice(-8)}</span>`, 1900)
+  termLine(`<span class="tm">  Registering on GoldyClaw Network (${network})...</span>`, 2300)
+  termLine(`<span class="tgr">  ✓ Account registered</span>`, 2800)
+  termLine(`<span class="tm">  Awaiting USDC deposit — ${state.capital} USDC...</span>`, 3100)
+  termLine(`<span class="tgr">  ✓ Funded: ${state.capital} USDC confirmed</span>`, 3600)
+  termLine(`<span class="tm">  Initialising strategy: ${sk.name}...</span>`, 4000)
+  termLine(`<span class="tgr">  ✓ Strategy loaded</span>`, 4400)
+  termLine(`<span class="tb">  Subscribing to ${pair} market feed...</span>`, 4700)
+  termLine(`<span class="tgr">  ✓ Orderbook feed: LIVE</span>`, 5100)
+  termLine(`<span class="tgr">  ✓ Price feed: LIVE</span>`, 5300)
+  termLine(`&nbsp;`, 5500)
+  termLine(`<span style="color:var(--green);font-weight:500">  🚀 AGENT LIVE — ${name}</span>`, 5700)
+  termLine(`<span class="tm">  Skill: ${sk.module}</span>`, 5900)
+  termLine(`<span class="tm">  Pair:  ${pair} @ ${state.leverage}x</span>`, 6000)
+  termLine(`<span class="tm">  Cap:   $${state.capital} USDC</span>`, 6100)
+  termLine(`&nbsp;`, 6200)
+
+  setTimeout(() => {
+    document.getElementById('termTitle').textContent = name+' · live'
+    document.getElementById('st-status').textContent = 'LIVE'
+    document.getElementById('st-status').classList.add('g')
+    document.getElementById('st-wallet').textContent = state.walletAddr.slice(0,6)+'...'+state.walletAddr.slice(-4)
+    document.getElementById('acc-bal').textContent = `$${state.capital.toFixed(2)}`
+    document.getElementById('acc-free').textContent = `$${state.capital.toFixed(2)}`
+    btn.textContent = '✓ Agent Running'
+    btn.style.background = 'var(--green)'
+    btn.style.color = '#fff'
+
+    addLog('INFO', `Agent deployed: ${name}`)
+    addLog('OK', `Wallet generated: ${state.walletAddr.slice(0,12)}...`)
+    addLog('OK', `Funded: $${state.capital} USDC on ${network}`)
+    addLog('OK', `Strategy: ${sk.name} — ${pair} @ ${state.leverage}x leverage`)
+    addLog('INFO', `Subscribing to market feed...`)
+    addLog('OK', `Market feed LIVE`)
+
+    startLiveSimulation(term, pair, sk)
+  }, 6400)
+}
+
+/* ── LIVE SIMULATION ── */
+function startLiveSimulation(term, pair, sk) {
+  const symbol = pair.replace('PERP_','').replace('_USDC','')
+  const prices = { BTC:67420, ETH:3581, SOL:148.2, DOGE:0.1482, PEPE:0.0000142, NVDA:875.2, TSLA:248.71, AVAX:38.4 }
+  let price = prices[symbol] || 100
+  let tradeCount = 0
+  let cumPnl = 0
+
+  // uptime counter
+  state.uptimeInterval = setInterval(() => {
+    state.uptime++
+    const h = Math.floor(state.uptime/3600).toString().padStart(2,'0')
+    const m = Math.floor((state.uptime%3600)/60).toString().padStart(2,'0')
+    const s = (state.uptime%60).toString().padStart(2,'0')
+    document.getElementById('st-uptime').textContent = `${h}:${m}:${s}`
+  }, 1000)
+
+  // market ticks
+  let scanCount = 0
+  state.interval = setInterval(() => {
+    price = price * (1 + (Math.random()-.5)*.004)
+    scanCount++
+
+    // occasional signal + trade
+    if (scanCount % 5 === 0) {
+      const side = Math.random() > .5 ? 'LONG' : 'SHORT'
+      const confidence = (60+Math.random()*35).toFixed(0)
+      const d = document.createElement('div')
+      d.innerHTML = `<span class="tg">$</span> <span class="tm">scan #${scanCount} — ${symbol} $${price.toFixed(price<1?8:2)} — signal: </span><span class="${confidence>75?'tgr':'tb'}">${side} ${confidence}%</span>`
+      d.classList.add('fade-in')
+      term.appendChild(d)
+      term.scrollTop = term.scrollHeight
+      addLog('INFO', `Scan #${scanCount}: ${symbol} @ $${price.toFixed(price<1?7:2)} — ${side} signal ${confidence}%`)
+    }
+
+    // trade execution
+    if (scanCount % 13 === 0) {
+      tradeCount++
+      state.trades = tradeCount
+      const pnlChange = (Math.random()-.38) * state.capital * 0.05
+      cumPnl += pnlChange
+      state.pnl = cumPnl
+
+      const side = Math.random() > .5 ? 'BUY' : 'SELL'
+      const size = (state.capital / price * state.leverage * (0.01+Math.random()*.03)).toFixed(4)
+      const pnlStr = (pnlChange>=0?'+':'')+pnlChange.toFixed(2)
+      const pnlClass = pnlChange>=0?'tgr':'tr'
+
+      const d = document.createElement('div')
+      d.innerHTML = `<span class="tg">→</span> <span class="tb">ORDER FILLED</span> <span class="tm">${side} ${size} ${symbol} @ $${price.toFixed(price<1?7:2)} | pnl: </span><span class="${pnlClass}">${pnlStr} USDC</span>`
+      d.classList.add('fade-in')
+      term.appendChild(d)
+      term.scrollTop = term.scrollHeight
+
+      document.getElementById('st-trades').textContent = tradeCount
+      document.getElementById('st-pnl').textContent = (cumPnl>=0?'+':'')+'$'+cumPnl.toFixed(2)
+      document.getElementById('st-pnl').className = 'sv '+(cumPnl>=0?'g':'') + (cumPnl<0?' tr':'')
+      document.getElementById('acc-pnl').textContent = (cumPnl>=0?'+':'')+'$'+cumPnl.toFixed(2)
+
+      addLog(pnlChange>=0?'OK':'WARN', `Trade #${tradeCount}: ${side} ${size} ${symbol} — PnL ${pnlStr} USDC`)
+
+      // update positions tab
+      updatePositions(symbol, side, size, price, cumPnl)
+    }
+
+    // keep terminal tidy
+    while(term.children.length > 60) term.removeChild(term.firstChild)
+  }, 1200)
+}
+
+function updatePositions(symbol, side, size, price, pnl) {
+  const liq = side==='BUY' ? price*(1-1/state.leverage*.95) : price*(1+1/state.leverage*.95)
+  const pnlStr = (pnl>=0?'+':'')+pnl.toFixed(2)
+  const margin = (state.capital/state.leverage).toFixed(2)
+  document.getElementById('posBody').innerHTML = `
+    <tr>
+      <td>${symbol}/USDC</td>
+      <td><span class="${side==='BUY'?'side-l':'side-s'}">${side==='BUY'?'LONG':'SHORT'}</span></td>
+      <td>${size} ${symbol}</td>
+      <td>$${price.toFixed(price<1?7:2)}</td>
+      <td>$${(price*1.002).toFixed(price<1?7:2)}</td>
+      <td>$${liq.toFixed(price<1?7:2)}</td>
+      <td>${state.leverage}x</td>
+      <td class="${pnl>=0?'pnl-pos':'pnl-neg'}">${pnlStr} USDC</td>
+    </tr>`
+  document.getElementById('acc-margin').textContent = `$${margin}`
+  document.getElementById('acc-free').textContent   = `$${(state.capital-parseFloat(margin)+pnl).toFixed(2)}`
+}
+
+/* ── LOGS ── */
+function addLog(type, msg) {
+  const h = Math.floor(state.uptime/3600).toString().padStart(2,'0')
+  const m = Math.floor((state.uptime%3600)/60).toString().padStart(2,'0')
+  const s = (state.uptime%60).toString().padStart(2,'0')
+  const logBody = document.getElementById('logBody')
+  const d = document.createElement('div')
+  d.className='log-line fade-in'
+  const tagClass = {INFO:'info',OK:'ok',WARN:'warn',ERR:'err'}[type]||'info'
+  d.innerHTML=`<span class="log-time">${h}:${m}:${s}</span><span class="log-tag ${tagClass}">${type}</span><span class="log-msg">${msg}</span>`
+  logBody.appendChild(d)
+  logBody.scrollTop = logBody.scrollHeight
+  while(logBody.children.length > 100) logBody.removeChild(logBody.firstChild)
+}
+
+function clearLogs() {
+  document.getElementById('logBody').innerHTML = '<div class="log-line"><span class="log-time">--:--:--</span><span class="log-tag info">INFO</span><span class="log-msg">Logs cleared.</span></div>'
+}
+
+/* ── COPY ── */
+function copyCode() {
+  const text = document.getElementById('codeContent').innerText
+  navigator.clipboard.writeText(text).then(()=>{
+    const btn = event.target; btn.textContent='copied!'; setTimeout(()=>btn.textContent='copy',2000)
+  })
+}
+function copySkillJson() {
+  const text = document.getElementById('skillJsonContent').innerText
+  navigator.clipboard.writeText(text).then(()=>{
+    const btn = event.target; btn.textContent='copied!'; setTimeout(()=>btn.textContent='copy',2000)
+  })
+}
+
+/* ── INPUT LISTENERS ── */
+document.getElementById('agentName').addEventListener('input', updateCode)
+document.getElementById('tradingPair').addEventListener('change', updateCode)
+document.getElementById('network').addEventListener('change', updateCode)
+</script>
+</body>
+</html>
